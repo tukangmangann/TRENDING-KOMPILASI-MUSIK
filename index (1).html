@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trending Musik Kompilasi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f0f0f;
+            color: #ffffff;
+        }
+
+        .video-card:hover .thumbnail-overlay {
+            opacity: 1;
+        }
+
+        .line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #1f1f1f;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #3f3f3f;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #ff0000;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        #videoModal {
+            transition: opacity 0.3s ease;
+        }
+
+        select option {
+            background: #1f1f1f;
+            color: white;
+        }
+    </style>
+</head>
+<body class="custom-scrollbar">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-50 bg-[#0f0f0f]/90 backdrop-blur-md border-b border-white/10 px-4 py-3 md:px-8">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-2">
+                <i class="fab fa-youtube text-3xl text-[#ff0000]"></i>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight leading-none">Musik <span class="font-light text-gray-400">Kompilasi</span></h1>
+                    <span class="text-[10px] text-red-500 font-semibold uppercase tracking-widest">7 Hari Terakhir | 10rb - 1jt Views</span>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3 w-full md:w-auto">
+                <!-- Pemilih Negara -->
+                <div class="relative flex-1 md:flex-none">
+                    <select id="countrySelect" onchange="fetchTrendingVideos()" class="w-full bg-white/10 border border-white/20 text-white text-sm rounded-lg focus:ring-red-500 focus:border-red-500 block p-2.5 appearance-none cursor-pointer pr-10">
+                        <option value="ID" selected>🇮🇩 Indonesia</option>
+                        <option value="US">🇺🇸 Amerika Serikat</option>
+                        <option value="GB">🇬🇧 Inggris</option>
+                        <option value="JP">🇯🇵 Jepang</option>
+                        <option value="KR">🇰🇷 Korea Selatan</option>
+                        <option value="TH">🇹🇭 Thailand</option>
+                        <option value="IN">🇮🇳 India</option>
+                        <option value="BR">🇧🇷 Brasil</option>
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-gray-400">
+                        <i class="fas fa-chevron-down text-xs"></i>
+                    </div>
+                </div>
+
+                <button onclick="fetchTrendingVideos()" class="p-2.5 hover:bg-white/10 rounded-full transition-colors border border-white/10" title="Refresh">
+                    <i class="fas fa-sync-alt"></i>
+                </button>
+                <div class="hidden sm:block bg-red-600 text-white text-[10px] px-2 py-1 rounded font-bold uppercase tracking-widest">Trending</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 py-8 md:px-8">
+        <div id="loaderContainer" class="flex flex-col items-center justify-center min-h-[50vh]">
+            <div class="loader mb-4"></div>
+            <p class="text-gray-400">Menyaring kompilasi terbaru (10rb - 1jt views)...</p>
+        </div>
+
+        <div id="videoGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 opacity-0 transition-opacity duration-500">
+            <!-- Kartu video akan dimuat secara dinamis -->
+        </div>
+
+        <div id="errorMessage" class="hidden flex flex-col items-center justify-center py-20 text-center">
+            <i class="fas fa-exclamation-circle text-5xl text-gray-600 mb-4"></i>
+            <h2 class="text-xl font-semibold mb-2" id="errorTitle">Terjadi Kesalahan</h2>
+            <p class="text-gray-400 max-w-md" id="errorDetail">Gagal mengambil data dari YouTube.</p>
+            <button onclick="fetchTrendingVideos()" class="mt-6 bg-white text-black px-6 py-2 rounded-full font-bold hover:bg-gray-200 transition-colors">Coba Lagi</button>
+        </div>
+    </main>
+
+    <!-- Video Modal Player -->
+    <div id="videoModal" class="fixed inset-0 z-[100] bg-black/95 hidden flex items-center justify-center p-4 md:p-8">
+        <div class="relative w-full max-w-5xl aspect-video bg-black rounded-xl overflow-hidden shadow-2xl">
+            <button onclick="closeModal()" class="absolute -top-12 right-0 md:-right-12 text-white text-3xl hover:text-red-500 transition-colors">
+                <i class="fas fa-times"></i>
+            </button>
+            <div id="playerContainer" class="w-full h-full">
+                <!-- Embedded YouTube Player -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY = "AIzaSyD9DFTy-7qLdPzI9H9ciyOTCwWjv-NyMkI";
+        const videoGrid = document.getElementById('videoGrid');
+        const loaderContainer = document.getElementById('loaderContainer');
+        const errorMessage = document.getElementById('errorMessage');
+        const errorDetail = document.getElementById('errorDetail');
+        const videoModal = document.getElementById('videoModal');
+        const playerContainer = document.getElementById('playerContainer');
+        const countrySelect = document.getElementById('countrySelect');
+
+        // Pemetaan kata kunci pencarian lokal & kode bahasa ISO 639-1 untuk setiap negara
+        const countryConfig = {
+            ID: { lang: 'id', query: 'kompilasi musik OR kumpulan lagu OR playlist lagu indonesia' },
+            US: { lang: 'en', query: 'music compilation OR playlist mix OR best songs mix' },
+            GB: { lang: 'en', query: 'music compilation OR UK hits playlist OR top tracks mix' },
+            JP: { lang: 'ja', query: '作業用BGM OR メドレー OR 邦楽まとめ' },
+            KR: { lang: 'ko', query: '노래 모음 OR 플레이리스트 OR 가요 모음' },
+            TH: { lang: 'th', query: 'รวมเพลง OR เพลงฮิต OR รวมเพลงเพราะๆ' },
+            IN: { lang: 'hi', query: 'hindi songs jukebox OR bollywood music compilation' },
+            BR: { lang: 'pt', query: 'coletânea de músicas OR playlist as melhores' }
+        };
+
+        window.onload = () => {
+            fetchTrendingVideos();
+        };
+
+        async function fetchTrendingVideos() {
+            showLoader();
+            const region = countrySelect.value;
+            const config = countryConfig[region] || { lang: 'en', query: 'music compilation mix' };
+            
+            // Waktu 7 hari yang lalu
+            const now = new Date();
+            const sevenDaysAgo = new Date();
+            sevenDaysAgo.setDate(now.getDate() - 7);
+            const publishedAfter = sevenDaysAgo.toISOString();
+            
+            try {
+                // Gunakan kata kunci lokal + regionCode + relevanceLanguage ISO 639-1
+                let url = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=50&q=${encodeURIComponent(config.query)}&type=video&videoCategoryId=10&regionCode=${region}&relevanceLanguage=${config.lang}&order=viewCount&publishedAfter=${publishedAfter}&key=${API_KEY}`;
+
+                let response = await fetch(url);
+                let data = await response.json();
+
+                if (data.error) {
+                    throw new Error(data.error.message);
+                }
+
+                // Fallback jika kata kunci lokal menghasilkan sedikit item
+                if (!data.items || data.items.length < 5) {
+                    const fallbackQuery = "music compilation mix";
+                    url = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=50&q=${encodeURIComponent(fallbackQuery)}&type=video&videoCategoryId=10&regionCode=${region}&order=viewCount&publishedAfter=${publishedAfter}&key=${API_KEY}`;
+                    response = await fetch(url);
+                    data = await response.json();
+                }
+
+                if (!data.items || data.items.length === 0) {
+                    throw new Error("Tidak ada video kompilasi ditemukan untuk 7 hari terakhir.");
+                }
+
+                // Filter & kumpulkan ID video valid
+                const validItems = data.items.filter(item => item.id && item.id.videoId);
+                const videoIds = validItems.map(item => item.id.videoId).join(',');
+
+                if (!videoIds) {
+                    throw new Error("Tidak ada ID video valid yang ditemukan.");
+                }
+
+                const statsUrl = `https://www.googleapis.com/youtube/v3/videos?part=statistics,contentDetails&id=${videoIds}&key=${API_KEY}`;
+                
+                const statsResponse = await fetch(statsUrl);
+                const statsData = await statsResponse.json();
+
+                if (statsData.error) {
+                    throw new Error(statsData.error.message);
+                }
+
+                // FILTER: Rentang 10.000 hingga 1.000.000 views
+                const filteredStatsItems = (statsData.items || []).filter(item => {
+                    const views = parseInt(item.statistics?.viewCount || '0', 10);
+                    return views >= 10000 && views <= 1000000;
+                });
+
+                const filteredVideoIds = filteredStatsItems.map(item => item.id);
+                const finalVideos = validItems.filter(item => filteredVideoIds.includes(item.id.videoId));
+
+                if (finalVideos.length === 0) {
+                    document.getElementById('errorTitle').innerText = "Tidak Ada Hasil";
+                    throw new Error("Tidak ada video kompilasi dalam rentang 10rb - 1jt views untuk wilayah ini dalam 7 hari terakhir.");
+                }
+
+                renderVideos(finalVideos, filteredStatsItems);
+            } catch (error) {
+                console.error("Fetch Error:", error);
+                showError(error.message);
+            }
+        }
+
+        function renderVideos(searchItems, statsItems) {
+            videoGrid.innerHTML = '';
+            
+            const statsMap = {};
+            statsItems.forEach(item => {
+                statsMap[item.id] = {
+                    views: formatViews(item.statistics?.viewCount),
+                    duration: formatDuration(item.contentDetails?.duration)
+                };
+            });
+
+            searchItems.forEach(item => {
+                const videoId = item.id.videoId;
+                const snippet = item.snippet;
+                const stats = statsMap[videoId] || { views: '0', duration: '' };
+                const publishedDate = new Date(snippet.publishedAt).toLocaleDateString('id-ID', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric'
+                });
+
+                const card = document.createElement('div');
+                card.className = 'video-card group cursor-pointer';
+                card.onclick = () => openVideo(videoId);
+                
+                card.innerHTML = `
+                    <div class="relative aspect-video rounded-xl overflow-hidden bg-white/5 mb-3">
+                        <img src="${snippet.thumbnails?.high?.url || snippet.thumbnails?.default?.url}" alt="${snippet.title}" class="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500">
+                        <div class="absolute bottom-2 right-2 bg-black/80 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
+                            ${stats.duration}
+                        </div>
+                        <div class="thumbnail-overlay absolute inset-0 bg-black/20 opacity-0 transition-opacity flex items-center justify-center">
+                            <div class="bg-red-600 w-12 h-12 rounded-full flex items-center justify-center shadow-lg">
+                                <i class="fas fa-play text-white ml-1"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex gap-3">
+                        <div class="flex-1">
+                            <h3 class="font-semibold text-sm line-clamp-2 leading-snug mb-1 group-hover:text-red-500 transition-colors" title="${snippet.title}">
+                                ${snippet.title}
+                            </h3>
+                            <p class="text-gray-400 text-xs mb-0.5">${snippet.channelTitle}</p>
+                            <div class="flex items-center text-gray-500 text-[11px]">
+                                <span class="text-red-400 font-medium">${stats.views} views</span>
+                                <span class="mx-1">•</span>
+                                <span>${publishedDate}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                videoGrid.appendChild(card);
+            });
+
+            hideLoader();
+        }
+
+        function openVideo(videoId) {
+            playerContainer.innerHTML = `
+                <iframe 
+                    width="100%" 
+                    height="100%" 
+                    src="https://www.youtube.com/embed/${videoId}?autoplay=1" 
+                    title="YouTube video player" 
+                    frameborder="0" 
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+                    allowfullscreen>
+                </iframe>
+            `;
+            videoModal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal() {
+            videoModal.classList.add('hidden');
+            playerContainer.innerHTML = '';
+            document.body.style.overflow = 'auto';
+        }
+
+        function formatViews(num) {
+            if (!num) return '0';
+            const n = parseInt(num, 10);
+            if (n >= 1000000) return (n / 1000000).toFixed(1) + ' jt';
+            if (n >= 1000) return (n / 1000).toFixed(0) + ' rb';
+            return n.toString();
+        }
+
+        function formatDuration(duration) {
+            if (!duration) return "";
+            const match = duration.match(/PT(\d+H)?(\d+M)?(\d+S)?/);
+            if (!match) return "";
+            const hours = (parseInt(match[1]) || 0);
+            const minutes = (parseInt(match[2]) || 0);
+            const seconds = (parseInt(match[3]) || 0);
+            
+            let result = "";
+            if (hours > 0) result += hours + ":" + (minutes < 10 ? "0" + minutes : minutes) + ":";
+            else result += minutes + ":";
+            
+            result += (seconds < 10 ? "0" + seconds : seconds);
+            return result;
+        }
+
+        function showLoader() {
+            loaderContainer.classList.remove('hidden');
+            videoGrid.classList.add('opacity-0');
+            errorMessage.classList.add('hidden');
+            document.getElementById('errorTitle').innerText = "Terjadi Kesalahan";
+        }
+
+        function hideLoader() {
+            loaderContainer.classList.add('hidden');
+            videoGrid.classList.remove('opacity-0');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function showError(msg) {
+            loaderContainer.classList.add('hidden');
+            videoGrid.classList.add('opacity-0');
+            errorMessage.classList.remove('hidden');
+            errorDetail.innerText = msg;
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModal();
+        });
+
+        videoModal.addEventListener('click', (e) => {
+            if (e.target === videoModal) closeModal();
+        });
+    </script>
+</body>
+</html>
